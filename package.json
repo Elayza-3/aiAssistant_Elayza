@@ -1,0 +1,17 @@
+{
+  "name": "ai-assistant",
+  "private": true,
+  "packageManager": "pnpm@10.34.3",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @ai-assistant/web --filter @ai-assistant/api dev",
+    "dev:web": "pnpm --filter @ai-assistant/web dev",
+    "dev:api": "pnpm --filter @ai-assistant/api dev",
+    "build": "pnpm --filter @ai-assistant/web build",
+    "test": "pnpm --filter @ai-assistant/api test",
+    "typecheck": "pnpm --filter @ai-assistant/web typecheck && pnpm --filter @ai-assistant/api typecheck",
+    "db:generate": "pnpm --filter @ai-assistant/api db:generate",
+    "db:migrate": "pnpm --filter @ai-assistant/api db:migrate",
+    "db:seed": "pnpm --filter @ai-assistant/api db:seed",
+    "benchmark:voice": "pnpm --filter @ai-assistant/api benchmark:voice"
+  }
+}

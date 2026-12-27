@@ -1,0 +1,112 @@
+import {
+  BASE_CASES,
+  MODEL_PROVIDERS,
+  resolveProviderBaseUrl,
+  type ModelDefinition,
+  type ModelProviderId,
+} from "@/features/assistant/models/registry";
+import { ConfigError } from "./errors";
+
+function requireProviderBaseUrl(providerId: ModelProviderId): string {
+  const baseUrl = resolveProviderBaseUrl(providerId);
+  if (!baseUrl) {
+    throw new ConfigError(`Не задана переменная окружения ${MODEL_PROVIDERS[providerId].apiBaseUrlEnv}`);
+  }
+  return baseUrl;
+}
+
+function requireEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new ConfigError(`Не задана переменная окружения ${name}`);
+  }
+  return value;
+}
+
+function optionalNumber(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export function getDatabaseUrl(): string {
+  const value = requireEnv("DATABASE_URL");
+  if (!/^postgres(?:ql)?:\/\//.test(value) || value.includes("[YOUR-PASSWORD]")) {
+    throw new ConfigError("DATABASE_URL не является корректной строкой подключения Supabase");
+  }
+  return value;
+}
+
+export function getServerConfig() {
+  const origins = (process.env.APP_ORIGINS ?? "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  return {
+    port: optionalNumber("PORT", 4000),
+    appOrigins: origins,
+  };
+}
+
+export type SttConfig = {
+  baseUrl: string;
+  apiKey: string;
+  language: string;
+  timeoutMs: number;
+};
+
+export function getSttConfig(): SttConfig {
+  return {
+    baseUrl: requireProviderBaseUrl("openrouter"),
+    apiKey: requireEnv("OPENROUTER_API_KEY"),
+    language: process.env.STT_LANGUAGE?.trim() || "ru",
+    timeoutMs: optionalNumber("STT_TIMEOUT_MS", 60_000),
+  };
+}
+
+export type LlmConfig = {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  ttftTimeoutMs: number;
+  idleTimeoutMs: number;
+  maxRepairAttempts: number;
+  maxEdits: number;
+  maxEditLength: number;
+  costPerMillionTokensUsd: number;
+  reasoningEffort: "minimal" | "low" | "medium" | "high";
+  jsonMode: string | null;
+};
+
+export function getLlmConfigForModel(model: ModelDefinition): LlmConfig {
+  const jsonMode = process.env.LLM_JSON_MODE?.trim();
+  const requestedEffort = process.env.LLM_REASONING_EFFORT?.trim();
+  const reasoningEfforts = ["minimal", "low", "medium", "high"] as const;
+  const reasoningEffort = reasoningEfforts.includes(requestedEffort as (typeof reasoningEfforts)[number])
+    ? (requestedEffort as (typeof reasoningEfforts)[number])
+    : "medium";
+
+  return {
+    baseUrl: requireProviderBaseUrl(model.providerId),
+    apiKey: requireEnv(MODEL_PROVIDERS[model.providerId].apiKeyEnv),
+    model: model.id,
+    temperature: optionalNumber("LLM_TEMPERATURE", 0),
+    maxTokens: Math.max(1, Math.floor(optionalNumber("LLM_MAX_TOKENS", 4096))),
+    ttftTimeoutMs: Math.max(1, Math.floor(optionalNumber("LLM_TTFT_TIMEOUT_MS", 120_000))),
+    idleTimeoutMs: Math.max(1, Math.floor(optionalNumber("LLM_IDLE_TIMEOUT_MS", 60_000))),
+    maxRepairAttempts: Math.max(1, Math.floor(optionalNumber("LLM_MAX_REPAIR_ATTEMPTS", 3))),
+    maxEdits: Math.max(1, Math.floor(optionalNumber("LLM_MAX_EDITS", 200))),
+    maxEditLength: Math.max(1, Math.floor(optionalNumber("LLM_MAX_EDIT_LENGTH", 2000))),
+    costPerMillionTokensUsd: Math.max(0, optionalNumber("LLM_COST_PER_MILLION_TOKENS_USD", 0.4)),
+    reasoningEffort,
+    jsonMode: jsonMode === "" || jsonMode === "none" ? null : jsonMode || "json_object",
+  };
+}
+
+export function getLlmConfig(): LlmConfig {
+  return getLlmConfigForModel(BASE_CASES.transcriptStep.models[0]);
+}

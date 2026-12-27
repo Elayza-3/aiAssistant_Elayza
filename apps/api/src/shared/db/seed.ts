@@ -1,0 +1,166 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
+import { getDb } from "./client";
+import { assistants, prompts } from "./schema";
+import type { AssistantTool } from "./schema";
+
+export const ASSISTANT_TOOLS: AssistantTool[] = [
+  { name: "task.create", description: "Создать одну или несколько задач" },
+  { name: "task.update", description: "Изменить существующую задачу" },
+  { name: "task.complete", description: "Отметить задачу выполненной" },
+  { name: "task.cancel", description: "Отменить задачу" },
+  { name: "task.delete", description: "Убрать задачу из активной видимости" },
+  { name: "project.create", description: "Создать проект" },
+  { name: "project.add_information", description: "Добавить заметку, решение, договорённость или материал" },
+  { name: "project.update_information", description: "Обновить существующую запись проекта" },
+  { name: "project.search", description: "Найти информацию в проекте" },
+  { name: "project.archive", description: "Архивировать проект" },
+  { name: "project.restore", description: "Восстановить проект" },
+  { name: "file.attach", description: "Обработать вложение и предложить сохранение" },
+  { name: "marketing.idea_input", description: "Передать собственную идею" },
+  { name: "marketing.source_input", description: "Передать ссылку или материал" },
+  { name: "marketing.generate", description: "Запустить генерацию после подтверждения" },
+  { name: "marketing.revise", description: "Запросить исправление текста" },
+  { name: "marketing.image_regenerate", description: "Запросить новое изображение" },
+  { name: "clarification", description: "Ответить на уточняющий вопрос" },
+  { name: "unknown", description: "Не удалось надёжно определить действие" },
+];
+
+export const ASSISTANT_MAIN_PROMPT = `Ты — основной AI-ассистент Mini App. Определи намерение пользователя и верни структурированный результат по схеме. В этом срезе промпт не вызывается.`;
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const VOICE_VALIDATION_PROMPT_PATH = resolve(
+  here,
+  "../../../../../docs/Prompt/VoiceValidation.md",
+);
+
+export function normalizePromptText(text: string): string {
+  return text.replace(/\r\n/g, "\n").trim();
+}
+
+export function extractPromptFromMarkdown(markdown: string, sourceLabel = "markdown"): string {
+  const match = markdown.match(/```text\r?\n([\s\S]*?)```/);
+  if (!match) {
+    throw new Error(`Не найден блок \`\`\`text в ${sourceLabel}`);
+  }
+  const text = normalizePromptText(match[1]);
+  if (!text) {
+    throw new Error(`Блок \`\`\`text в ${sourceLabel} пустой`);
+  }
+  return text;
+}
+
+export function loadVoiceValidationPrompt(
+  filePath: string = VOICE_VALIDATION_PROMPT_PATH,
+): string {
+  const markdown = readFileSync(filePath, "utf-8");
+  return extractPromptFromMarkdown(markdown, filePath);
+}
+
+export function computeNextPromptVersion(currentVersion: string): string {
+  const trimmed = currentVersion.trim();
+  const parsed = /^\d+$/.test(trimmed) ? Number.parseInt(trimmed, 10) : 0;
+  return String(parsed + 1);
+}
+
+export type PromptUpsertResult = {
+  name: string;
+  action: "created" | "unchanged" | "updated";
+  previousVersion: string | null;
+  version: string;
+};
+
+export async function upsertPromptWithAutoVersion(input: {
+  name: string;
+  text: string;
+}): Promise<PromptUpsertResult> {
+  const db = getDb();
+  const nextText = normalizePromptText(input.text);
+  const [existing] = await db
+    .select({
+      id: prompts.id,
+      text: prompts.text,
+      fileVersion: prompts.fileVersion,
+    })
+    .from(prompts)
+    .where(eq(prompts.name, input.name))
+    .limit(1);
+
+  if (!existing) {
+    await db.insert(prompts).values({
+      name: input.name,
+      text: nextText,
+      fileVersion: "1",
+    });
+    return {
+      name: input.name,
+      action: "created",
+      previousVersion: null,
+      version: "1",
+    };
+  }
+
+  if (normalizePromptText(existing.text) === nextText) {
+    return {
+      name: input.name,
+      action: "unchanged",
+      previousVersion: existing.fileVersion,
+      version: existing.fileVersion,
+    };
+  }
+
+  const nextVersion = computeNextPromptVersion(existing.fileVersion);
+  await db
+    .update(prompts)
+    .set({
+      text: nextText,
+      fileVersion: nextVersion,
+      updatedAt: new Date(),
+    })
+    .where(eq(prompts.id, existing.id));
+
+  return {
+    name: input.name,
+    action: "updated",
+    previousVersion: existing.fileVersion,
+    version: nextVersion,
+  };
+}
+
+export function formatPromptUpsertLog(result: PromptUpsertResult): string {
+  if (result.action === "created") {
+    return `${result.name}: created v${result.version}`;
+  }
+  if (result.action === "unchanged") {
+    return `${result.name}: unchanged v${result.version}`;
+  }
+  return `${result.name}: updated v${result.previousVersion} -> v${result.version}`;
+}
+
+export async function seedDatabase(): Promise<void> {
+  const db = getDb();
+
+  await db
+    .insert(assistants)
+    .values({
+      key: "main",
+      name: "AI-ассистент",
+      promptVersion: "1",
+      tools: ASSISTANT_TOOLS,
+    })
+    .onConflictDoNothing({ target: assistants.key });
+
+  await db
+    .insert(prompts)
+    .values({ name: "assistant_main", text: ASSISTANT_MAIN_PROMPT, fileVersion: "1" })
+    .onConflictDoNothing({ target: prompts.name });
+
+  const voiceValidationText = loadVoiceValidationPrompt();
+  const voiceResult = await upsertPromptWithAutoVersion({
+    name: "voice_validation",
+    text: voiceValidationText,
+  });
+  console.log(`[seed] ${formatPromptUpsertLog(voiceResult)}`);
+}

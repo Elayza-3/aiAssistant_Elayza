@@ -1,0 +1,23 @@
+import { create } from "zustand";
+import type { UserSettings } from "./types";
+
+const INITIAL_SETTINGS: UserSettings = {
+  userName: "",
+  telegramUsername: "",
+  morningSummaryEnabled: true,
+  morningSummaryTime: "08:30",
+  reminderRule: "DAY_BEFORE",
+  overdueControlEnabled: true,
+  historyEnabled: true,
+  archiveRetention: "ONE_YEAR",
+  tempFilesRetention: "THIRTY_DAYS",
+};
+
+interface SettingsState extends UserSettings {
+  updateSettings: (patch: Partial<UserSettings>) => void;
+}
+
+export const useSettingsStore = create<SettingsState>((set) => ({
+  ...INITIAL_SETTINGS,
+  updateSettings: (patch) => set(patch),
+}));

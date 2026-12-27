@@ -1,0 +1,437 @@
+{
+  "version": 2,
+  "name": "voice-step validators benchmark",
+  "description": "34 примера для проверки валидаторов transcript step: 20 кейсов validate/cleaner/autofix (V1–V22) и 14 LLM-кейсов (слитный поток речи, STT-ослышки, рассогласование, орфография, парная пунктуация, фальстарты, длинный абзац и анти-оверкоррекция).",
+  "cases": [
+    {
+      "id": "bad-01-html-entities",
+      "kind": "bad",
+      "title": "HTML-теги, entity и пустые строки",
+      "focus": ["V1", "V4"],
+      "text": "<p>Это черновик&nbsp;письма</p>.\n\n\nНужно отправить его завтра.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V1", "V4"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-02-whitespace",
+      "kind": "bad",
+      "title": "Лишние пробелы по краям, внутри строки и перед запятой",
+      "focus": ["V2", "V3", "V5", "V10"],
+      "text": "  Сегодня мы обсудим   план работ , сроки и бюджет.  ",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V2", "V3", "V5", "V10"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-03-invisible-chars",
+      "kind": "bad",
+      "title": "Невидимые символы, NBSP и символ замены",
+      "focus": ["V6", "V7"],
+      "text": "Привет\u200B, это тест\u00A0невидимых символов\uFFFD.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V6", "V7"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-04-mixed-script",
+      "kind": "bad",
+      "title": "Латинская буква внутри русского слова при защищённых API и e-mail",
+      "focus": ["V8"],
+      "text": "cлово API и почта user@example.com — всё готово.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V8"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-05-hanging-preposition",
+      "kind": "bad",
+      "title": "Висячий предлог на переносе строки",
+      "focus": ["V9"],
+      "text": "Мы пойдём в\nмагазин после работы.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V9"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-06-punct-slash-spacing",
+      "kind": "bad",
+      "title": "Пробел перед запятой и пробелы вокруг слэша",
+      "focus": ["V10"],
+      "text": "Нужно выбрать и / или , но пока не решили.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V10"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-07-fillers-always",
+      "kind": "bad",
+      "title": "Слова-паразиты ALWAYS (эээ, вот)",
+      "focus": ["V11"],
+      "text": "Эээ, ну вот мы всё сделали, вот.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V11"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-08-fillers-delimited",
+      "kind": "bad",
+      "title": "Позиционные и многословные слова-паразиты",
+      "focus": ["V12"],
+      "text": "Ну, пошли уже. Мы, типа, готовы, короче.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V12"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-09-repeated-words",
+      "kind": "bad",
+      "title": "Повторы слов с пробелом и через дефис",
+      "focus": ["V13"],
+      "text": "Я я думаю, что да-да всё точно получится.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V13"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-10-stutter-truncated",
+      "kind": "bad",
+      "title": "Заикание и обрезанные слова",
+      "focus": ["V14"],
+      "text": "По-по-посмотрим, что получится. Я всё ещё на связи, конец сл-",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V14"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-11-page-numbers-markers",
+      "kind": "bad",
+      "title": "Номера страниц, разделитель и лишние пустые строки",
+      "focus": ["V4", "V11", "V15"],
+      "text": "Страница 12\n---\nВот такой документ.\n\n\n\nСтр. 2\nконец.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V4", "V11", "V15"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-12-false-starts",
+      "kind": "bad",
+      "title": "Ложные старты с тире, запятой и обрывком",
+      "focus": ["V19"],
+      "text": "я хотел — нет, думаю, мы успеем. в среду, нет, в четверг встреча. он был в чёр— в синей рубашке.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V19"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-13-elongations",
+      "kind": "bad",
+      "title": "Растянутые гласные (дефис и повторы букв)",
+      "focus": ["V11", "V20"],
+      "text": "Да-а-а, нууу это точно получится. Такой вот план.",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V11", "V20"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-14-ellipsis",
+      "kind": "bad",
+      "title": "Подвисания-многоточия и лишние точки",
+      "focus": ["V22"],
+      "text": "Слово..., ещё. Начало —, конец......",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V22"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-15-no-letters",
+      "kind": "bad",
+      "title": "Текст без единой буквы",
+      "focus": ["V16"],
+      "text": "...",
+      "expect": {
+        "validateOk": false,
+        "initialCriteria": ["V16"],
+        "cleanerChanged": true
+      }
+    },
+    {
+      "id": "bad-16-english-warning",
+      "kind": "borderline",
+      "title": "Английский текст: предупреждение V17, но ошибок нет",
+      "focus": ["V17"],
+      "text": "Hello world, this is an English transcript.",
+      "expect": {
+        "validateOk": true,
+        "initialCriteria": ["V17"],
+        "cleanerChanged": false
+      }
+    },
+    {
+      "id": "good-17-clean-text",
+      "kind": "good",
+      "title": "Чистый русский текст с числом и временем",
+      "focus": [],
+      "text": "Сегодня в 15:00 встреча с командой. Обсудим бюджет и сроки, потом вышлем резюме.",
+      "expect": {
+        "validateOk": true,
+        "initialCriteria": [],
+        "cleanerChanged": false
+      }
+    },
+    {
+      "id": "good-18-protected-tokens",
+      "kind": "good",
+      "title": "Ссылки, e-mail и домен не должны трогаться",
+      "focus": [],
+      "text": "Ссылка https://example.com/a?b=1 и почта user@example.com — проверь site.ru/test.",
+      "expect": {
+        "validateOk": true,
+        "initialCriteria": [],
+        "cleanerChanged": false
+      }
+    },
+    {
+      "id": "good-19-repeated-exceptions",
+      "kind": "good",
+      "title": "Исключения повторов: очень-очень, чуть-чуть",
+      "focus": [],
+      "text": "Он очень-очень рад, это было чуть-чуть странно, но всё хорошо.",
+      "expect": {
+        "validateOk": true,
+        "initialCriteria": [],
+        "cleanerChanged": false
+      }
+    },
+    {
+      "id": "good-20-natural-speech",
+      "kind": "good",
+      "title": "Естественная речь без паразитов: «Ну и ладно», «То есть»",
+      "focus": [],
+      "text": "Ну и ладно, пусть будет так. То есть мы всё равно это обсудим завтра.",
+      "expect": {
+        "validateOk": true,
+        "initialCriteria": [],
+        "cleanerChanged": false
+      }
+    },
+    {
+      "id": "llm-21-run-on-sentences",
+      "kind": "bad",
+      "title": "Слитный поток речи без точек, вопросов и заглавных букв",
+      "focus": ["LLM", "boundaries", "punctuation", "capitalization"],
+      "text": "мы решили что пора менять подход но сначала проверили цифры проект который мы запустили в марте уже вышел на стабильный поток сколько это принесло за квартал",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["Мы решили,", "подход, но", "цифры. Проект,", "марте, уже", "поток. Сколько", "?"]
+      }
+    },
+    {
+      "id": "llm-22-stt-mishearings",
+      "kind": "bad",
+      "title": "STT-ослышки, склейки и опечатки",
+      "focus": ["LLM", "STT", "glue", "spelling"],
+      "text": "На самомделе по этому мы перенесли сазвон на пятницу, чтобы клиент смог поттвердить оплату и прислать дакументы.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["На самом деле", "поэтому", "созвон", "подтвердить", "документы"],
+        "llmMustNotContain": ["самомделе", "по этому", "сазвон", "поттвердить", "дакументы"],
+        "llmPreserve": ["пятницу"]
+      }
+    },
+    {
+      "id": "llm-23-agreement-errors",
+      "kind": "bad",
+      "title": "Рассогласование падежей, родов и чисел",
+      "focus": ["LLM", "grammar", "agreement"],
+      "text": "В новый задаче они решил подключить пять клиент и проверить конверсия по первый кампании.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["новой задаче", "они решили", "пять клиентов", "конверсию", "первой кампании"],
+        "llmMustNotContain": ["новый задаче", "они решил", "пять клиент", "проверить конверсия", "по первый"]
+      }
+    },
+    {
+      "id": "llm-24-orthography-tsya",
+      "kind": "bad",
+      "title": "Орфография: -тся/-ться, не/ни, слитно/раздельно",
+      "focus": ["LLM", "orthography"],
+      "text": "Вобщем нам надо разобратся с воронкой в течении недели, что бы реклама начала окупатся и мы не чего не потеряли.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["В общем", "разобраться", "в течение недели", "чтобы", "окупаться", "ничего"],
+        "llmMustNotContain": ["Вобщем", "разобратся", "в течении", "что бы", "окупатся", "не чего"]
+      }
+    },
+    {
+      "id": "llm-25-paired-commas",
+      "kind": "bad",
+      "title": "Парное обособление: обращение, причастный, деепричастный, вводное",
+      "focus": ["LLM", "punctuation", "paired-commas"],
+      "text": "Коллеги посмотрите отчёт подготовленный командой за март. Получив первые данные мы конечно сразу поправили воронку.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["Коллеги,", "отчёт, подготовленный командой за март.", "Получив первые данные,", "мы, конечно, сразу"]
+      }
+    },
+    {
+      "id": "llm-26-subordinate-closing-comma",
+      "kind": "bad",
+      "title": "Закрывающая запятая у придаточного внутри предложения",
+      "focus": ["LLM", "punctuation", "subordinate"],
+      "text": "Клиент который оставил заявку ещё в понедельник до сих пор ждёт звонка потому что менеджер не увидел уведомление",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["Клиент, который", "в понедельник, до сих пор", "звонка, потому что", "."]
+      }
+    },
+    {
+      "id": "llm-27-false-starts-preserve-facts",
+      "kind": "bad",
+      "title": "Фальстарт и повтор с сохранением всех чисел и дат",
+      "focus": ["LLM", "fillers", "facts"],
+      "text": "Мы запустили тест на 50000 рублей и потом я хотел сказать я хотел добавить второй канал с бюджетом 12000 рублей до 15 мая.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustNotContain": ["я хотел сказать я хотел"],
+        "llmPreserve": ["50000", "12000", "15 мая"]
+      }
+    },
+    {
+      "id": "llm-28-missing-final-punct",
+      "kind": "bad",
+      "title": "Слившиеся предложения без финальных знаков и заглавных букв",
+      "focus": ["LLM", "boundaries", "capitalization"],
+      "text": "сейчас готовим релиз на пятницу но тесты ещё не прошли команда проверит всё вечером",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["Сейчас", "пятницу, но"],
+        "llmPreserve": ["пятницу"]
+      }
+    },
+    {
+      "id": "llm-29-ssp-no-shared-member",
+      "kind": "bad",
+      "title": "ССП без общего члена через «и» и противительный союз «а»",
+      "focus": ["LLM", "punctuation", "ssp"],
+      "text": "Солнце село и мы закрыли ноутбуки а утром продолжили работу над релизом.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["село, и мы", "ноутбуки, а утром"]
+      }
+    },
+    {
+      "id": "llm-30-long-paragraph",
+      "kind": "bad",
+      "title": "Длинный абзац без знаков: проверка до самого конца и сохранность фактов",
+      "focus": ["LLM", "long-text", "boundaries", "orthography", "facts"],
+      "text": "вчера мы созвонились с отделом продаж и разобрали итоги февраля оказалось что конверсия выросла с 12 до 18 процентов при этом стоимость лида осталась на уровне 450 рублей клиент из новосибирска попросил перенести запуск на 20 марта потому что у них ещё не готов каталог мы согласились но предупредили что бюджет в 150000 рублей нужно согласовать заранее также надо разобратся с аналитикой в течении двух дней кто за это отвечает пока непонятно но в понедельник утром мы всё распределим",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": true,
+        "llmMustContain": ["оказалось, что", "марта, потому что", "разобраться", "в течение двух дней", "согласились, но предупредили,"],
+        "llmMustNotContain": ["разобратся", "в течении"],
+        "llmPreserve": ["12", "18", "450", "20 марта", "150000"]
+      }
+    },
+    {
+      "id": "llm-31-trap-false-parentheticals",
+      "kind": "borderline",
+      "title": "Ловушка: ложные вводные слова не должны обособляться",
+      "focus": ["LLM", "anti-overcorrection", "false-parentheticals"],
+      "text": "В итоге мы всё проверили и при этом ничего не сломали. Тем не менее запуск перенесли, ведь клиент просто попросил дополнительный день.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustContain": ["В итоге мы", "при этом ничего", "Тем не менее запуск", "ведь клиент просто"],
+        "llmMustNotContain": ["В итоге,", "при этом,", "Тем не менее,", "ведь,", "просто,"]
+      }
+    },
+    {
+      "id": "llm-32-trap-homonyms-and-kak",
+      "kind": "borderline",
+      "title": "Ловушка: омонимы «однако», «наконец» и союз «как»",
+      "focus": ["LLM", "anti-overcorrection", "homonyms"],
+      "text": "Однако он наконец разобрался с задачей и теперь работает как менеджер. Как правило, такие проверки занимают около часа.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustContain": ["Однако он наконец", "работает как менеджер", "Как правило,"],
+        "llmMustNotContain": ["Однако,", "наконец,", "работает, как менеджер"]
+      }
+    },
+    {
+      "id": "llm-33-trap-shared-ssp-and-junction",
+      "kind": "borderline",
+      "title": "Ловушка: ССП с общим членом, однородные сказуемые и стык союзов",
+      "focus": ["LLM", "anti-overcorrection", "ssp", "junction"],
+      "text": "В первый месяц заявок было мало и мы переделали страницу. Мы разобрали воронку и убрали лишний шаг. И если вы проверите цифры, то сами увидите результат.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustNotContain": ["мало, и мы", "воронку, и убрали", "И, если"],
+        "llmPreserve": ["вы"]
+      }
+    },
+    {
+      "id": "llm-34-clean-parcellation-and-facts",
+      "kind": "good",
+      "title": "Чистая живая речь с парцелляцией, тире, строчным «вы» и ссылками",
+      "focus": ["LLM", "anti-overcorrection", "safe-harbor", "facts"],
+      "text": "И тут начинается самое интересное. Не теория. А практика - прямо на ваших деньгах. Подробности на https://example.com/report и у anna@example.com — проверьте вы сами.",
+      "expect": {
+        "validateOk": true,
+        "autofixOk": true,
+        "llmMustChange": false,
+        "llmPreserve": ["https://example.com/report", "anna@example.com", "вы", " - "]
+      }
+    }
+  ]
+}
